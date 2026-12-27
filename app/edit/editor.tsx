@@ -14,10 +14,12 @@ import { AxolotlStickers } from "./axolotl-stickers";
 import { CatStickers } from "./cat-stickers";
 import { PandaStickers } from "./panda-stickers";
 import { Zhongli } from "./zhongli";
-import {Jet} from "./jet";
-import {Justine} from "./justine";
-import {Sage} from "./sage";
-import {Reyna} from "./reyna";
+import { Jet } from "./jet";
+import { Justine } from "./justine";
+import { Sage } from "./sage";
+import { Reyna } from "./reyna";
+
+const STICKER_EXPORT_MIN_HEIGHT = 440;
 
 export const Editor = () => {
   const { photostrip, background, filter, dateEnabled, stickers } =
@@ -26,7 +28,8 @@ export const Editor = () => {
   const elementRef = useRef<HTMLDivElement>(null);
 
   const downloadImage = async () => {
-    if (!elementRef.current) return;
+    const element = elementRef.current;
+    if (!element) return;
 
     const loadingIndicator = document.createElement("div");
     loadingIndicator.textContent = "Generating image...";
@@ -41,10 +44,27 @@ export const Editor = () => {
     loadingIndicator.style.zIndex = "9999";
     document.body.appendChild(loadingIndicator);
 
+    const originalMinHeight = element.style.minHeight;
+
     try {
       await document.fonts.ready;
 
-      const dataUrl = await domtoimage.toPng(elementRef.current, {
+      // The sticker overlays are absolutely positioned, so they do not
+      // contribute to the photostrip's natural height. With one photo,
+      // stickers near top-96 can extend beyond the node captured by dom-to-image.
+      if (stickers) {
+        element.style.minHeight = `${Math.max(
+          element.scrollHeight,
+          STICKER_EXPORT_MIN_HEIGHT,
+        )}px`;
+
+        // Allow layout to settle before measuring and rasterizing the element.
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => resolve()),
+        );
+      }
+
+      const dataUrl = await domtoimage.toPng(element, {
         bgcolor: background,
         quality: 1,
       });
@@ -63,7 +83,10 @@ export const Editor = () => {
         "Failed to generate image. Please refresh your page or use a different browser.",
       );
     } finally {
-      document.body.removeChild(loadingIndicator);
+      element.style.minHeight = originalMinHeight;
+      if (loadingIndicator.parentNode) {
+        loadingIndicator.parentNode.removeChild(loadingIndicator);
+      }
     }
   };
 
