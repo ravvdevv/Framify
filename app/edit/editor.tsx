@@ -53,9 +53,25 @@ export const Editor = () => {
       // contribute to the photostrip's natural height. With one photo,
       // stickers near top-96 can extend beyond the node captured by dom-to-image.
       if (stickers) {
+        const paddingBottom =
+          Number.parseFloat(getComputedStyle(element).paddingBottom) || 0;
+        const highestStickerBottom = Array.from(
+          element.querySelectorAll("img"),
+        )
+          .filter(
+            (img) =>
+              img.offsetParent === element &&
+              getComputedStyle(img).top !== "auto",
+          )
+          .reduce(
+            (maxBottom, img) =>
+              Math.max(maxBottom, img.offsetTop + img.offsetHeight + paddingBottom),
+            STICKER_EXPORT_MIN_HEIGHT,
+          );
+
         element.style.minHeight = `${Math.max(
           element.scrollHeight,
-          STICKER_EXPORT_MIN_HEIGHT,
+          highestStickerBottom,
         )}px`;
 
         // Allow layout to settle before measuring and rasterizing the element.
